@@ -1,0 +1,8 @@
+# テストコードでは unwrap / expect / panic / print / dbg を許可する
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = true
+# 引数の数（self を含む）がこの値を超えると警告する
+too-many-arguments-threshold = 4

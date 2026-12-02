@@ -1,0 +1,42 @@
+[package]
+name = "sysctl-conf"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+description = "sysctl.conf と同じ文法のファイルを解析し、入れ子の Map に格納するライブラリ"
+
+[dependencies]
+thiserror = "2.0.21"
+tracing = "0.1.44"
+
+# 動作確認用の examples/dump.rs とテストだけで使う（ライブラリの依存には含めない）
+[dev-dependencies]
+anyhow = "1.0.105"
+proptest = "1.12.0"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+non_ascii_idents = "deny"
+unused_qualifications = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+must_use_candidate = "allow"
+unwrap_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+undocumented_unsafe_blocks = "warn"
+get_unwrap = "warn"
+exit = "warn"
+mem_forget = "warn"
+rc_mutex = "warn"

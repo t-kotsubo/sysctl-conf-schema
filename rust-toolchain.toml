@@ -1,0 +1,4 @@
+# ツールチェーンを固定し、試験中にバージョン差で挙動が変わらないようにする
+[toolchain]
+channel = "1.100"
+components = ["rustfmt", "clippy"]
