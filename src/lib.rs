@@ -3,6 +3,13 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod schema;
+
+pub use schema::{
+    Schema, SchemaParseError, SchemaParseErrorKind, ValidationError, ValidationErrorKind,
+    ValidationErrors, ValueType,
+};
+
 /// 値の最大長（バイト）。sysctl.conf(5) の BUGS に記載された /proc の制限に合わせる
 pub const MAX_VALUE_LENGTH: usize = 4096;
 
@@ -84,6 +91,24 @@ pub enum LoadError {
         #[source]
         source: ParseError,
     },
+    /// スキーマファイルの内容を解析できない
+    #[error("failed to parse schema {path}")]
+    SchemaParse {
+        /// 解析しようとしたスキーマファイル
+        path: PathBuf,
+        /// 原因
+        #[source]
+        source: SchemaParseError,
+    },
+    /// 設定ファイルがスキーマに従っていない
+    #[error("{path} does not conform to the schema")]
+    Validation {
+        /// 検証した設定ファイル
+        path: PathBuf,
+        /// 違反の一覧
+        #[source]
+        source: ValidationErrors,
+    },
 }
 
 impl ParseError {
@@ -136,10 +161,41 @@ impl Config {
         })
     }
 
+    /// 設定ファイルを読み込み、スキーマファイルで検証する
+    ///
+    /// # Errors
+    ///
+    /// どちらかのファイルを読めない場合は [`LoadError::Io`]、設定ファイルを解析できない場合は
+    /// [`LoadError::Parse`]、スキーマファイルを解析できない場合は [`LoadError::SchemaParse`]、
+    /// スキーマに従っていない場合は違反をすべて集めた [`LoadError::Validation`] を返す。
+    pub fn load_with_schema(
+        path: impl AsRef<Path>,
+        schema_path: impl AsRef<Path>,
+    ) -> Result<Self, LoadError> {
+        let path = path.as_ref();
+        let schema = Schema::load(schema_path)?;
+        let config = Self::load(path)?;
+        schema
+            .validate(&config)
+            .map_err(|source| LoadError::Validation {
+                path: path.to_path_buf(),
+                source,
+            })?;
+        Ok(config)
+    }
+
     /// `log.file` のような区切り付きのキーで、末端の値を取り出す
     ///
     /// キーが存在しない場合や、キーが表を指している場合は `None` を返す。
     pub fn get(&self, key: &str) -> Option<&str> {
+        match self.get_value(key)? {
+            Value::String(text) => Some(text),
+            Value::Table(_) => None,
+        }
+    }
+
+    /// 区切り付きのキーで、値または表を取り出す
+    pub fn get_value(&self, key: &str) -> Option<&Value> {
         let mut segments = key.split(KEY_SEPARATOR);
         let mut value = self.root.get(segments.next()?)?;
         for segment in segments {
@@ -148,10 +204,7 @@ impl Config {
             };
             value = table.get(segment)?;
         }
-        match value {
-            Value::String(text) => Some(text),
-            Value::Table(_) => None,
-        }
+        Some(value)
     }
 
     /// 最上位の表を返す
@@ -207,9 +260,9 @@ impl Config {
 }
 
 /// キーの階層の区切り文字
-const KEY_SEPARATOR: char = '.';
+pub(crate) const KEY_SEPARATOR: char = '.';
 /// 行頭に置くとコメントになる文字
-const COMMENT_PREFIXES: [char; 2] = ['#', ';'];
+pub(crate) const COMMENT_PREFIXES: [char; 2] = ['#', ';'];
 /// 行頭に1つ置くと「設定の失敗を無視する」意味になる文字（格納する値には影響しない）
 const IGNORE_FAILURE_PREFIX: char = '-';
 
