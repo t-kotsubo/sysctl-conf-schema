@@ -1,0 +1,5 @@
+# 課題の例と同じスキーマ（キー -> 型）
+endpoint -> string
+debug -> bool
+log.file -> string
+retry -> integer
